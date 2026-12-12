@@ -6,3 +6,7 @@ atlas-credentials.env
 
 # Scraper scripts
 scraper
+
+# Python bytecode
+__pycache__/
+*.pyc
