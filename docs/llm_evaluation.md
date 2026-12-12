@@ -76,8 +76,8 @@ La séniorité est donc traitée par un prompt dédié dans la configuration ret
 
 | Configuration | F1 requises | F1 souhaitées | F1 global |
 |---|---:|---:|---:|
-| `Stack v2` | 0,799 | 0,577 | 0,777 |
-| `Full v5` | 0,766 | 0,494 | 0,761 |
+| `Stack v2` | 0,833 | 0,680 | 0,823 |
+| `Full v5` | 0,797 | 0,579 | 0,816 |
 
 `Stack v2` obtient de meilleurs résultats. `Full v5` est néanmoins retenu comme compromis entre qualité d'extraction et nombre de requêtes.
 
