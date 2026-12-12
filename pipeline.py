@@ -22,7 +22,7 @@ def load_data():
     try :
         df = load_data_mongodb()
     except Exception as e:
-        raise(f"Can't load data from MongoDB : {e}")
+        raise RuntimeError(f"Can't load data from MongoDB : {e}") from e
     
     # Both columns represent the same information and are mutually exclusive.
     # Merge them by keeping the non-null value.
@@ -86,7 +86,7 @@ def extract_best_models(data: pd.DataFrame,extractor: LLMExtractor,skip=False) -
         result["seniority_llm"] = (seniority_predictions["seniority_llm"].reset_index(drop=True))
         
     except Exception as e:
-        raise(f"LLM inference failed: {e}") 
+        raise RuntimeError(f"LLM inference failed: {e}") from e 
     
     print("-"*81)
     
@@ -101,7 +101,7 @@ def save_data(output: str, azure: bool = False,data: pd.DataFrame | None = None,
             lake.upload_local_file(local_path=input_file,azure_path=output)
 
         elif data is not None:
-            lake.upload_dataframe(df=data,azure_path=output,format="parquet")
+            lake.upload_dataframe(df=data,azure_path=output)
 
         else:
             raise ValueError("Aucune donnée à envoyer vers Azure.")
@@ -125,7 +125,7 @@ def run_pipeline(output: str,azure: bool = False,input_file: str | None = None):
 
     llm = LLMExtractor()
 
-    data = extract_best_models(data=data,extractor=llm,skip=True)
+    data = extract_best_models(data=data,extractor=llm)
 
     data = clean_df(data,llm)
 

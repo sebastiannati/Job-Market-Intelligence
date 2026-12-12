@@ -27,12 +27,15 @@ def load_data_mongodb():
         client.close()
 
 def connect_mongodb():
-    try : 
-        load_dotenv("atlas-credentials.env")
-        MONGO_URI = os.getenv("MONGODB_URI")
-    
-    except FileNotFoundError as e:
-        raise(f"Can't load MongoDB Credentials : {e}")
+    # load_dotenv ne lève pas d'erreur si le fichier est absent : il renvoie False.
+    load_dotenv("atlas-credentials.env")
+    MONGO_URI = os.getenv("MONGODB_URI")
+
+    if not MONGO_URI:
+        raise RuntimeError(
+            "MONGODB_URI introuvable : crée le fichier atlas-credentials.env à la racine du projet "
+            "(voir la section Installation du README)."
+        )
     
     try :
         client = MongoClient(MONGO_URI)
@@ -40,7 +43,7 @@ def connect_mongodb():
         print("Connected to MongoDB Atlas !")
         return client
     except Exception as e :
-        raise(f"Can't connect to MongoDB Atlas : {e}")
+        raise RuntimeError(f"Can't connect to MongoDB Atlas : {e}") from e
 
 def generate_offer_id(url, scraping_date):
 
@@ -74,7 +77,7 @@ def insert_mongodb(df=None):
                 list_df.append(df_temp)
 
             except Exception as e:
-                raise RuntimeError(f"Erreur lors de la lecture de {fichier} : {e}")
+                raise RuntimeError(f"Erreur lors de la lecture de {fichier} : {e}") from e
         
         df = pd.concat(list_df,ignore_index=True)
     
@@ -107,13 +110,13 @@ def insert_mongodb(df=None):
         
         for error in errors:
             if error["code"] != 11000:
-                raise(f"Not a duplicate error : {e}")
+                raise RuntimeError(f"Not a duplicate error : {e}") from e
 
         print("Offers inserted :", details.get("nInserted", 0))
         print("Duplicates ignored :", len(errors))
         
     except Exception as e :
-        raise(f"Can't insert job offers from {fichiers} in database : {e}")
+        raise RuntimeError(f"Can't insert job offers from {fichiers} in database : {e}") from e
     
     finally:
         client.close()
