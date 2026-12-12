@@ -1,0 +1,27 @@
+[project]
+name = "job-market-intelligence"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "azure-identity>=1.27.1",
+    "azure-storage-file-datalake>=12.26.1",
+    "fr-core-news-md",
+    "ollama>=0.6.5",
+    "openpyxl>=3.1.5",
+    "pandas>=3.1.2",
+    "pyarrow>=26.0.1",
+    "pymongo>=4.20.3",
+    "python-dotenv>=1.2.4",
+    "scikit-learn>=1.10.0",
+    "spacy>=3.8.21",
+    "tqdm>=4.70.1",
+]
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+    "matplotlib>=3.11.2",
+]
+
+[tool.uv.sources]
+fr-core-news-md = { url = "https://github.com/explosion/spacy-models/releases/download/fr_core_news_md-3.8.0/fr_core_news_md-3.8.0-py3-none-any.whl" }

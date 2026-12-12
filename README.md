@@ -69,6 +69,53 @@ Voir [Évaluation des prompts du LLM](docs/llm_evaluation.md) pour les jeux util
 | Data Warehouse | Databricks SQL, Azure SQL |
 | Visualisation | Power BI |
 
+## Installation
+
+### Prérequis
+
+- **[uv](https://docs.astral.sh/uv/)** : gestionnaire de projet Python, qui installe aussi Python 3.12 si nécessaire (`brew install uv` sur macOS)
+- **[Ollama](https://ollama.com/)** avec le modèle Qwen3 14B : `ollama pull qwen3:14b` (environ 9 Go, GPU recommandé)
+- **Un cluster MongoDB Atlas** contenant les offres brutes (couche Bronze)
+- **[Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli)**, uniquement pour l'export vers Azure Data Lake
+
+> Les scrapers ne sont pas publiés : le pipeline démarre à partir des offres déjà stockées dans MongoDB. Un extrait des données brutes est disponible dans [`data/bronze/`](data/bronze/).
+
+### Mise en place
+
+```bash
+git clone https://github.com/sebastiannati/Job-Market-Intelligence.git
+cd Job-Market-Intelligence
+
+uv sync              # crée .venv et installe les versions exactes de uv.lock
+```
+
+`uv sync` installe aussi le modèle spaCy `fr_core_news_md` et les outils des notebooks (groupe `dev`). Pour n'installer que le nécessaire à l'exécution du pipeline : `uv sync --no-dev`.
+
+### Configuration
+
+Créer un fichier `atlas-credentials.env` à la racine du projet (il est ignoré par git) :
+
+```env
+MONGODB_URI=mongodb+srv://<utilisateur>:<mot_de_passe>@<cluster>.mongodb.net/
+```
+
+Pour l'export vers Azure, s'authentifier avec `az login`. Le compte de stockage et le conteneur sont définis dans [`src/load/azuredb.py`](src/load/azuredb.py).
+
+### Utilisation
+
+```bash
+# Exécuter le pipeline et sauvegarder la couche Silver en local
+uv run python pipeline.py -o data/silver/job_offers.parquet
+
+# Exécuter le pipeline et sauvegarder la couche Silver dans Azure Data Lake
+uv run python pipeline.py -o silver/job_offers.parquet --azure
+
+# Envoyer un fichier local existant vers Azure Data Lake, sans relancer le pipeline
+uv run python pipeline.py -i data/silver/job_offers.parquet -o silver/job_offers.parquet --azure
+```
+
+`uv run` exécute la commande dans l'environnement du projet, sans avoir à l'activer.
+
 ## Automatisation prévue
 
 L'objectif est d'automatiser le cycle complet :

@@ -2,7 +2,7 @@ import json
 
 import ollama
 import pandas as pd
-from path import Path
+from pathlib import Path
 from sklearn.metrics import accuracy_score, f1_score
 from tqdm import tqdm
 
