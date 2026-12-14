@@ -43,31 +43,13 @@ Voir [Transformation et enrichissement des données](docs/data_transformation.md
 
 ### Tableau de bord Power BI
 
-[<img src="docs/images/logos/powerbi.png" height="16"> Consulter le tableau de bord](https://app.powerbi.com/view?r=eyJrIjoiYjdiNTQwNzQtNmM2Ny00Nzg0LWE0NmUtMjlkODkyZjVkZTFhIiwidCI6ImQyNDE1ZmFmLTk3NzMtNDJhNi1iNWJmLTczNzhkODM2MmEzYiJ9&pageName=99070c81b5b8ace035a5)
-
 ![Page « Vue d'ensemble » du tableau de bord Power BI](docs/images/dashboard_vue_ensemble.png)
 
-**Vue d'ensemble du marché**
+- **Vue d'ensemble :** 1 970 offres publiées par 976 entreprises, dont la moitié sur LinkedIn. **Consultant Data / IA** est le métier le plus représenté (448 offres).
+- **Séniorité et expérience :** les postes **Senior** (38,6 %) et **Intermédiaire** (37,9 %) dominent, contre **7,3 %** de postes Junior.
+- **Stack technologique :** **Python** (993 offres) et **SQL** (736) sont les plus demandés, complétés par des outils propres à chaque métier : BI pour les Data Analysts, Spark et Airflow pour les Data Engineers.
 
-- **1 970 offres uniques**, réparties en **6 catégories de métiers** et publiées par **976 entreprises distinctes**.
-- **LinkedIn** fournit la moitié des offres (996, soit 50,6 %), devant HelloWork (344, 17,5 %), Indeed (322, 16,3 %), France Travail (227, 11,5 %) et Station F (81, 4,1 %).
-- **Consultant Data / IA** est la catégorie la plus représentée (448 offres), devant Data Analyst (366), Data Engineer (360), ML / IA Engineer (288) et Data Scientist (231). 277 offres sont classées « Autre ».
-- Les entreprises les plus actives sont **Onepoint** (32 offres), **Safran** (27) et **Sia** (25). Le marché reste très fragmenté.
-
-**Séniorité et expérience**
-
-- Les offres **Senior** (760, 38,6 %) et **Intermédiaire** (747, 37,9 %) dominent. Les offres **Stage / Alternance** en représentent 16,2 % (319), et les offres **Junior** seulement 7,3 % (144).
-- Seules **0,76 %** des offres sont des postes juniors dont l'expérience minimale identifiée est de zéro an. Une partie des offres sans exigence d'expérience identifiée peut néanmoins rester accessible aux jeunes diplômés.
-- Les postes de **ML / IA Engineer** (50,3 %) et de **Consultant Data / IA** (49,6 %) sont les plus orientés vers des profils seniors. Les **Data Analysts** sont les plus ouverts aux stages et alternances (37,7 %).
-
-**Stack technologique**
-
-- **Python** (993 offres, environ une sur deux) et **SQL** (736) sont les technologies les plus demandées, devant Power BI (396) et les trois grands clouds : AWS (314), Google Cloud Platform (288) et Microsoft Azure (253).
-- Les compétences complémentaires varient selon le métier :
-  - Outils de BI et de reporting pour les **Data Analysts** (Power BI, Excel, Tableau).
-  - Traitement et orchestration pour les **Data Engineers** (Spark, Airflow, dbt).
-  - Bibliothèques de Machine Learning pour les **Data Scientists** (PyTorch, scikit-learn).
-  - Deep Learning et conteneurisation pour les **ML / IA Engineers** (PyTorch, Docker, Kubernetes).
+👉 **[<img src="docs/images/logos/powerbi.png" height="16"> Consultez le tableau de bord interactif](https://app.powerbi.com/view?r=eyJrIjoiYjdiNTQwNzQtNmM2Ny00Nzg0LWE0NmUtMjlkODkyZjVkZTFhIiwidCI6ImQyNDE1ZmFmLTk3NzMtNDJhNi1iNWJmLTczNzhkODM2MmEzYiJ9&pageName=99070c81b5b8ace035a5)** pour explorer les résultats en détail et filtrer les technologies par niveau de séniorité.
 
 ### Évaluation du LLM
 
