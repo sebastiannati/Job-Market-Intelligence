@@ -6,9 +6,9 @@ Le projet organise les données selon une **architecture médaillon** :
 |---|---|---|
 | Bronze | MongoDB Atlas | Offres brutes collectées |
 | Silver | Azure Data Lake Storage Gen2 | Offres nettoyées, enrichies et normalisées au format Parquet |
-| Gold | Azure SQL — en cours | Modèle dimensionnel destiné à l'analyse |
+| Gold | Databricks (tables Delta), puis Azure SQL | Modèle dimensionnel destiné à l'analyse |
 
-**Databricks SQL** est utilisé pour construire les transformations analytiques et les tables du modèle Gold. **Power BI** constitue l'outil de visualisation cible.
+**Databricks SQL** est utilisé pour construire les transformations analytiques et les tables du modèle Gold. Ces tables sont ensuite copiées dans **Azure SQL**, qui héberge le Data Warehouse. **Power BI** exploite ce modèle dans le tableau de bord du projet.
 
 La préparation de la couche Silver est décrite dans [Transformation des données](data_transformation.md).
 
@@ -47,7 +47,7 @@ La table contient les clés de ses dimensions :
 | `experience_id` | Expérience minimale demandée |
 | `company_id` | Entreprise, via `company_key` |
 | `mois_id` | Mois de collecte |
-| `plateforme_id` | Plateforme d'origine |
+| `platform_id` | Plateforme d'origine |
 
 Cette table ne contient pas de mesure numérique comme un prix. **La présence d'une ligne constitue le fait à compter.**
 
@@ -73,7 +73,7 @@ Le mois correspond à la collecte, et non à la publication.
 | `dim_experience` | Catégories d'expérience minimale | Étudier les années demandées aux juniors |
 | `dim_company` | Noms et clés normalisés des entreprises | Compter les offres par entreprise |
 | `dim_date` | Année et mois de collecte | Suivre les volumes mensuels |
-| `dim_plateforme` | Plateformes d'origine | Comparer les sources |
+| `dim_platform` | Plateformes d'origine | Comparer les sources |
 | `dim_technology` | Technologies normalisées | Identifier les outils les plus demandés |
 
 ### Séniorité et expérience
@@ -126,13 +126,16 @@ Les volumes par technologie ne sont pas additionnables pour retrouver le total d
 
 ## 6. Construction avec Databricks SQL
 
+Le notebook [`build_gold.py`](../warehouse/databricks/notebooks/build_gold.py) lit le fichier Parquet Silver du mois depuis Azure Data Lake, l'enregistre dans la table Delta `jobmarketdatabricks.silver.job_offers`, puis exécute dans l'ordre les scripts de [`warehouse/databricks/sql/`](../warehouse/databricks/sql/) :
+
 | Script | Rôle |
 |---|---|
-| [`01_create_dim.sql`](../warehouse/ddl/01_create_dim.sql) | Création des dimensions |
-| [`02_create_fact.sql`](../warehouse/ddl/02_create_fact.sql) | Création de la table de faits |
-| [`03_create_bridge_offer_technology.sql`](../warehouse/ddl/03_create_bridge_offer_technology.sql) | Création de la table de pont |
-
-Les scripts et le schéma doivent être alignés sur le placement de `requirement_type` dans la table de pont.
+| [`01_create_dim.sql`](../warehouse/databricks/sql/01_create_dim.sql) | Création des dimensions |
+| [`02_create_fact.sql`](../warehouse/databricks/sql/02_create_fact.sql) | Création de la table de faits |
+| [`03_create_bridge_offer_technology.sql`](../warehouse/databricks/sql/03_create_bridge_offer_technology.sql) | Création de la table de pont et de la vue qui décompose les technologies requises et souhaitées |
+| [`04_load_dim.sql`](../warehouse/databricks/sql/04_load_dim.sql) | Alimentation des dimensions |
+| [`05_load_fact.sql`](../warehouse/databricks/sql/05_load_fact.sql) | Alimentation de la table de faits |
+| [`06_load_bridge.sql`](../warehouse/databricks/sql/06_load_bridge.sql) | Alimentation de la table de pont |
 
 L'alimentation suit les dépendances :
 
@@ -140,7 +143,18 @@ L'alimentation suit les dépendances :
 2. Associer les offres aux clés de dimensions et alimenter `fact_offers`.
 3. Décomposer les listes de technologies pour alimenter la table de pont, en conservant leur type d'exigence.
 
-Les scripts d'alimentation sont regroupés dans [`warehouse/dml/`](../warehouse/dml/).
+Les chargements utilisent `MERGE INTO` : une relance n'insère pas de nouveau une ligne déjà présente.
+
+### Copie vers Azure SQL
+
+Les tables Azure SQL sont créées au préalable avec les scripts T-SQL de [`warehouse/azure_sql/`](../warehouse/azure_sql/). Ils sont séparés des scripts Databricks, car les deux dialectes SQL diffèrent.
+
+La dernière partie du notebook copie ensuite le modèle Gold dans Azure SQL :
+
+1. Test de la connexion, avec des identifiants stockés dans les secrets Databricks.
+2. Vérification que les tables cibles sont vides : il s'agit d'un chargement initial.
+3. Copie des dimensions, puis de la table de faits et de la table de pont.
+4. Comparaison du nombre de lignes copiées avec celui de la table source, pour chaque table.
 
 ### Contrôles de cohérence
 

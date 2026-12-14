@@ -17,8 +17,8 @@ Le projet repose sur une **architecture médaillon** :
 3. **Python et LLM local :** nettoyage, classification et extraction d'informations avec Qwen3 14B.
 4. **Azure Data Lake Storage Gen2 — Silver :** stockage des données préparées au format Parquet.
 5. **Databricks SQL — Silver → Gold :** création et alimentation du modèle dimensionnel.
-6. **Azure SQL — Gold :** stockage du Data Warehouse — *en cours*.
-7. **Power BI :** analyse et visualisation — *en cours*.
+6. **Azure SQL — Gold :** stockage du Data Warehouse, alimenté depuis Databricks.
+7. **Power BI :** analyse et visualisation dans un tableau de bord publié.
 
 ![Architecture du pipeline](docs/images/pipeline_illustration.png)
 
@@ -38,8 +38,36 @@ Voir [Transformation et enrichissement des données](docs/data_transformation.md
 
 - **2 472 offres** collectées.
 - **1 970 offres** conservées après nettoyage et déduplication.
-- **Modèle dimensionnel :** dimensions, table de faits et table de pont des technologies.
-- **Azure SQL et Power BI :** intégration en cours.
+- **Modèle dimensionnel :** dimensions, table de faits et table de pont des technologies, construit avec Databricks SQL puis copié dans Azure SQL.
+- **Tableau de bord Power BI :** couverture, méthodologie, vue d'ensemble, séniorité et expérience, stack technologique et perspectives.
+
+### Tableau de bord Power BI
+
+[<img src="docs/images/logos/powerbi.png" height="16"> Consulter le tableau de bord](https://app.powerbi.com/view?r=eyJrIjoiYjdiNTQwNzQtNmM2Ny00Nzg0LWE0NmUtMjlkODkyZjVkZTFhIiwidCI6ImQyNDE1ZmFmLTk3NzMtNDJhNi1iNWJmLTczNzhkODM2MmEzYiJ9&pageName=99070c81b5b8ace035a5)
+
+![Page « Vue d'ensemble » du tableau de bord Power BI](docs/images/dashboard_vue_ensemble.png)
+
+**Vue d'ensemble du marché**
+
+- **1 970 offres uniques**, réparties en **6 catégories de métiers** et publiées par **976 entreprises distinctes**.
+- **LinkedIn** fournit la moitié des offres (996, soit 50,6 %), devant HelloWork (344, 17,5 %), Indeed (322, 16,3 %), France Travail (227, 11,5 %) et Station F (81, 4,1 %).
+- **Consultant Data / IA** est la catégorie la plus représentée (448 offres), devant Data Analyst (366), Data Engineer (360), ML / IA Engineer (288) et Data Scientist (231). 277 offres sont classées « Autre ».
+- Les entreprises les plus actives sont **Onepoint** (32 offres), **Safran** (27) et **Sia** (25). Le marché reste très fragmenté.
+
+**Séniorité et expérience**
+
+- Les offres **Senior** (760, 38,6 %) et **Intermédiaire** (747, 37,9 %) dominent. Les offres **Stage / Alternance** en représentent 16,2 % (319), et les offres **Junior** seulement 7,3 % (144).
+- Seules **0,76 %** des offres sont des postes juniors dont l'expérience minimale identifiée est de zéro an. Une partie des offres sans exigence d'expérience identifiée peut néanmoins rester accessible aux jeunes diplômés.
+- Les postes de **ML / IA Engineer** (50,3 %) et de **Consultant Data / IA** (49,6 %) sont les plus orientés vers des profils seniors. Les **Data Analysts** sont les plus ouverts aux stages et alternances (37,7 %).
+
+**Stack technologique**
+
+- **Python** (993 offres, environ une sur deux) et **SQL** (736) sont les technologies les plus demandées, devant Power BI (396) et les trois grands clouds : AWS (314), Google Cloud Platform (288) et Microsoft Azure (253).
+- Les compétences complémentaires varient selon le métier :
+  - Outils de BI et de reporting pour les **Data Analysts** (Power BI, Excel, Tableau).
+  - Traitement et orchestration pour les **Data Engineers** (Spark, Airflow, dbt).
+  - Bibliothèques de Machine Learning pour les **Data Scientists** (PyTorch, scikit-learn).
+  - Deep Learning et conteneurisation pour les **ML / IA Engineers** (PyTorch, Docker, Kubernetes).
 
 ### Évaluation du LLM
 
@@ -49,8 +77,10 @@ Les versions de prompts utilisant **Qwen3 14B** sont comparées à des annotatio
 |---|---|---:|
 | Classification du métier | `Full v5` | Macro-F1 : **89,9 %** |
 | Classification de la séniorité | `Seniority v2` | Macro-F1 : **86,5 %** |
-| Extraction des technologies | `Full v5` | F1 micro global : **76,1 %** |
+| Extraction des technologies | `Full v5` | F1 micro global : **81,6 %** |
 | Normalisation des entreprises | `Company v1` | Accuracy : **100 %** sur 35 noms renseignés |
+
+Pour l'extraction des technologies, le prompt spécialisé `Stack v2` obtient un F1 global légèrement supérieur (**82,3 %**). `Full v5` est retenu car il extrait le métier et les technologies en un seul appel au modèle.
 
 Les trois premières tâches sont évaluées sur **39 offres de test**. Ces résultats restent à interpréter au regard de la taille des échantillons et de la démarche de sélection des prompts.
 
@@ -136,7 +166,6 @@ L'inférence locale nécessitera que la machine hébergeant Ollama soit disponib
 ## Autres perspectives
 
 - Étendre les collectes à de nouvelles périodes et zones géographiques.
-- Finaliser les tableaux de bord Power BI.
 - Développer un assistant RAG de candidature, alimenté par mon parcours, mes expériences et mes projets.
 
 ## Documentation technique
@@ -154,7 +183,3 @@ L'inférence locale nécessitera que la machine hébergeant Ollama soit disponib
 - [Transformations et inférence](src/transformation/)
 - [Configuration des prompts](src/transformation/instructions_llm.json)
 - [Scripts du Data Warehouse](warehouse/)
-
----
-
-*Projet personnel en cours de développement.*
