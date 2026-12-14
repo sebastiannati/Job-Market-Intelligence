@@ -111,7 +111,7 @@ Créer un fichier `atlas-credentials.env` à la racine du projet (il est ignoré
 MONGODB_URI=mongodb+srv://<utilisateur>:<mot_de_passe>@<cluster>.mongodb.net/
 ```
 
-Pour l'export vers Azure, s'authentifier avec `az login`. Le compte de stockage et le conteneur sont définis dans [`src/load/azuredb.py`](src/load/azuredb.py).
+Pour l'export vers Azure, s'authentifier avec `az login`. Le compte de stockage et le conteneur sont définis dans [`src/load/azuredb.py`](src/load/azuredb.py). Le notebook Databricks lit le fichier `<année>/<Mois>/job_offers.parquet` de ce conteneur, avec le mois en toutes lettres (par exemple `2026/Avril/job_offers.parquet`) : le chemin de sortie Azure doit respecter ce format.
 
 ### Utilisation
 
@@ -120,10 +120,10 @@ Pour l'export vers Azure, s'authentifier avec `az login`. Le compte de stockage 
 uv run python pipeline.py -o data/silver/job_offers.parquet
 
 # Exécuter le pipeline et sauvegarder la couche Silver dans Azure Data Lake
-uv run python pipeline.py -o silver/job_offers.parquet --azure
+uv run python pipeline.py -o 2026/Avril/job_offers.parquet --azure
 
 # Envoyer un fichier local existant vers Azure Data Lake, sans relancer le pipeline
-uv run python pipeline.py -i data/silver/job_offers.parquet -o silver/job_offers.parquet --azure
+uv run python pipeline.py -i data/silver/job_offers.parquet -o 2026/Avril/job_offers.parquet --azure
 ```
 
 `uv run` exécute la commande dans l'environnement du projet, sans avoir à l'activer.

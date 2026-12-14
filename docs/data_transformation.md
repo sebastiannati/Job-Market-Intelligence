@@ -66,7 +66,7 @@ La fonction `clean_df()`, dans [`src/transformation/clean.py`](../src/transforma
 | Données manquantes | Remplacement des entreprises et localisations nulles par `Non renseignée` |
 | Entreprises | Nettoyage textuel, détection des noms suspects et correction ciblée par le LLM |
 | Clé entreprise | Création de `company_key`, sans distinction de casse, d'accents ou de ponctuation |
-| Expérience | Regroupement en catégories `0`, `1`, `2`, `3`, `4`, `5` et `5+` |
+| Expérience | Regroupement en catégories `0`, `1`, `2`, `3`, `4`, `5` et `5+`, ou `Non renseignée` si aucune expérience minimale n'a été identifiée |
 | Schéma de sortie | Suppression des champs intermédiaires et renommage des colonnes en anglais au format `snake_case` |
 
 Les alias et exclusions sont définis dans [`tech_constants.py`](../src/transformation/config/tech_constants.py). Ils permettent notamment de regrouper plusieurs écritures d'une même technologie sous une appellation commune.
