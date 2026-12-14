@@ -51,5 +51,6 @@ At the end, `clean_df()` drops the LLM-analysis columns and renames everything t
 
 ## Conventions
 
-- Commit messages are in French. Never add a `Co-Authored-By: Claude` trailer. When Claude did a meaningful part of the work, describe its role in one sentence in the commit body, written from the user's point of view.
+- Commit messages are in French. When Claude did a meaningful part of the work, describe its role in one sentence in the commit body, written from the user's point of view.
+- `Co-Authored-By: Claude` trailer: add it only to commits that touch documentation alone (`README.md`, `docs/`, `CLAUDE.md`). Never add it to commits that change code.
 - Errors are raised as `raise RuntimeError(...) from e`, never `raise("...")`.
