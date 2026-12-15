@@ -22,6 +22,8 @@ Le projet repose sur une **architecture médaillon** :
 
 ![Architecture du pipeline](docs/images/pipeline_illustration.png)
 
+En complément du pipeline, une **API FastAPI** permet d'[analyser une offre à la demande](#tester-une-offre-avec-lapi) avec le même modèle et les mêmes prompts.
+
 Les choix de modélisation sont détaillés dans [Architecture et modèle dimensionnel](docs/architecture.md).
 
 ## Préparation et enrichissement
@@ -68,6 +70,57 @@ Les trois premières tâches sont évaluées sur **39 offres de test**. Ces rés
 
 Voir [Évaluation des prompts du LLM](docs/llm_evaluation.md) pour les jeux utilisés, les graphiques et les limites méthodologiques.
 
+## Tester une offre avec l'API
+
+L'API, développée avec **FastAPI**, analyse n'importe quelle offre d'emploi Data & IA à partir de son texte. Elle renvoie le métier, la séniorité, l'expérience demandée et les technologies requises ou souhaitées.
+
+Elle réutilise les prompts et la normalisation des technologies du pipeline. Elle fonctionne en local et ne nécessite **ni MongoDB ni Azure** : seuls [uv et Ollama](#prérequis) sont requis.
+
+### Lancer l'API
+
+Après l'[installation du projet](#mise-en-place), depuis la racine du dépôt :
+
+```bash
+uv run uvicorn src.api.main:inference_app
+```
+
+L'interface interactive est disponible sur **http://127.0.0.1:8000/docs** : ouvrir `POST /offers/analyze`, cliquer sur **Try it out**, remplir l'offre, puis cliquer sur **Execute**.
+
+| Route | Rôle |
+|---|---|
+| `POST /offers/analyze` | Analyse une offre |
+| `GET /health` | Vérifie qu'Ollama répond et que le modèle est installé |
+
+### Exemple
+
+```bash
+curl -X POST http://127.0.0.1:8000/offers/analyze \
+  -H "Content-Type: application/json" \
+  -d '{
+    "poste": "Data Engineer",
+    "experience": "3 ans minimum",
+    "description": "Pipelines Spark et Python sur Azure. Kafka est un plus."
+  }'
+```
+
+```json
+{
+  "job_predicted": "Data Engineer",
+  "reason_job": "Les missions portent sur la conception et le développement de pipelines de données avec Spark et Python sur Azure, typiques d'un Data Engineer.",
+  "seniority_llm": "Intermédiaire",
+  "is_internship": false,
+  "experience_min": 3.0,
+  "experience_max": null,
+  "experience_type": "minimum",
+  "stack_required": ["Apache Spark", "Microsoft Azure", "Python"],
+  "stack_desired": ["Apache Kafka"]
+}
+```
+
+Le champ `poste` est obligatoire, ainsi qu'au moins un des champs `experience` et `description`.
+
+> Dans `/docs`, chaque champ doit tenir sur une seule ligne : le format JSON n'accepte pas les retours à la ligne dans un texte. Les remplacer par des espaces ou par `\n`.
+
 ## Stack technique
 
 | Domaine | Technologies |
@@ -76,6 +129,7 @@ Voir [Évaluation des prompts du LLM](docs/llm_evaluation.md) pour les jeux util
 | Stockage | MongoDB Atlas, Azure Data Lake Storage Gen2 |
 | Traitement | Pandas, SQL, Databricks |
 | IA générative | Ollama, Qwen3 14B |
+| API | FastAPI, Pydantic |
 | Normalisation des entreprises | spaCy, expressions régulières, LLM |
 | Évaluation | scikit-learn |
 | Data Warehouse | Databricks SQL, Azure SQL |
@@ -87,7 +141,7 @@ Voir [Évaluation des prompts du LLM](docs/llm_evaluation.md) pour les jeux util
 
 - **[uv](https://docs.astral.sh/uv/)** : gestionnaire de projet Python, qui installe aussi Python 3.12 si nécessaire (`brew install uv` sur macOS)
 - **[Ollama](https://ollama.com/)** avec le modèle Qwen3 14B : `ollama pull qwen3:14b` (environ 9 Go, GPU recommandé)
-- **Un cluster MongoDB Atlas** contenant les offres brutes (couche Bronze)
+- **Un cluster MongoDB Atlas** contenant les offres brutes (couche Bronze), uniquement pour le pipeline
 - **[Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli)**, uniquement pour l'export vers Azure Data Lake
 
 > Les scrapers ne sont pas publiés : le pipeline démarre à partir des offres déjà stockées dans MongoDB. Un extrait des données brutes est disponible dans [`data/bronze/`](data/bronze/).
@@ -103,7 +157,7 @@ uv sync              # crée .venv et installe les versions exactes de uv.lock
 
 `uv sync` installe aussi le modèle spaCy `fr_core_news_md` et les outils des notebooks (groupe `dev`). Pour n'installer que le nécessaire à l'exécution du pipeline : `uv sync --no-dev`.
 
-### Configuration
+### Configuration du pipeline
 
 Créer un fichier `atlas-credentials.env` à la racine du projet (il est ignoré par git) :
 
@@ -113,7 +167,7 @@ MONGODB_URI=mongodb+srv://<utilisateur>:<mot_de_passe>@<cluster>.mongodb.net/
 
 Pour l'export vers Azure, s'authentifier avec `az login`. Le compte de stockage et le conteneur sont définis dans [`src/load/azuredb.py`](src/load/azuredb.py). Le notebook Databricks lit le fichier `<année>/<Mois>/job_offers.parquet` de ce conteneur, avec le mois en toutes lettres (par exemple `2026/Avril/job_offers.parquet`) : le chemin de sortie Azure doit respecter ce format.
 
-### Utilisation
+### Utilisation du pipeline
 
 ```bash
 # Exécuter le pipeline et sauvegarder la couche Silver en local
@@ -163,5 +217,6 @@ L'inférence locale nécessitera que la machine hébergeant Ollama soit disponib
 - [Pipeline principal](pipeline.py)
 - [Chargement et stockage](src/load/)
 - [Transformations et inférence](src/transformation/)
+- [API d'analyse d'une offre](src/api/)
 - [Configuration des prompts](src/transformation/instructions_llm.json)
 - [Scripts du Data Warehouse](warehouse/)
