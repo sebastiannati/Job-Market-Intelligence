@@ -13,31 +13,33 @@ from src.transformation.config.job_constants import *
 Ce fichier contient la classe qui permet d'extraire des informations via un model local.
 """
 class LLMExtractor:
-    
-    def __init__(self):
-        """Par défaut, crée une instance qui charge le prompt général d'extraction."""
-        # Loads all instructions
-        self.instructions = self._load_prompt_configs()
-        
-        # LLM's configuration
-        self.extraction_entity = None
-        self.entity_name = None
-        self.active_version = None
-        self.version = None
-        self.model = None
-        self.model_params = None
-        self.prompt = None
-        self.schema = None
+    """Regroupe tout ce que fait le LLM : inférence sur une offre, inférence par batch et évaluation des prompts.
 
-        # Gets full extraction prompt
-        self._configure_model("full_extraction")
-    
-        # Data for evaluation 
-        self.X_val = pd.DataFrame()
-        self.X_test = pd.DataFrame()
-        
-        self._load_evaluation_datasets()
-    
+    L'inférence ne modifie pas l'état de l'instance : une même instance peut être partagée
+    entre plusieurs requêtes (API) sans que les prompts se mélangent.
+    """
+
+    # Constantes de classe (partagées par toutes les instances, accessibles via self.)
+    # Mode -> tâche dans `instructions_llm.json`
+    MODES = {
+        "Job_Stack": "job_and_stack",
+        "Seniority": "seniority_classification",
+        "Job": "job_classification",
+        "Stack": "stack_extraction",
+        "Full": "full_extraction",
+        "Company": "company_extraction",
+    }
+
+    BASE_DIR = Path(__file__).parent
+
+    def __init__(self):
+        """Charge les prompts. Les jeux d'évaluation ne sont chargés qu'au premier besoin."""
+        self.instructions = self._load_prompt_configs()
+
+        # Data for evaluation (chargées à la demande, voir X_val / X_test)
+        self._X_val = None
+        self._X_test = None
+
     def _load_prompt_configs(self):
         """Charge toutes les configurations du fichiers `instructions_llm.json` pour manipuler les versions plus facilement.
 
@@ -45,68 +47,83 @@ class LLMExtractor:
             dict: Dictionnaire qui contient toutes les version de chaque instructions 
             (full, seniority, job, stack) pour extraire les informations des offres d'emplois.
         """
-        # Path
-        instructions_path = Path("src/transformation/instructions_llm.json") 
-        
-        instructions = {}
-        
-        with open(instructions_path,encoding="utf-8") as f:
-            instructions = json.load(f)
-        
-        return instructions
-    
-    def _configure_model(self, entity_to_extract, version="active_version"):
-        """Sélectionne l'entité et charge sa configuration LLM."""
+        with open(self.BASE_DIR / "instructions_llm.json", encoding="utf-8") as f:
+            return json.load(f)
 
-        if entity_to_extract not in self.instructions:
-            raise ValueError(f"Entité inconnue : {entity_to_extract}")
-        self.entity_name = entity_to_extract
-        self.extraction_entity = self.instructions[entity_to_extract]
+    @property
+    def X_val(self) -> pd.DataFrame:
+        if self._X_val is None:
+            self._X_val = pd.read_excel(self.BASE_DIR / "data_llm/data_val.xlsx").reset_index(drop=True)
+        return self._X_val
 
-        def _load_classifier():
-            self.active_version = (
-                self.extraction_entity["active_version"]
-                if version == "active_version"
-                else version
-            )
+    @property
+    def X_test(self) -> pd.DataFrame:
+        if self._X_test is None:
+            self._X_test = pd.read_excel(self.BASE_DIR / "data_llm/data_test.xlsx").reset_index(drop=True)
+        return self._X_test
 
-            if self.active_version not in self.extraction_entity:
-                raise ValueError(f"Version inconnue : {self.active_version}")
+    def _get_task(self, mode: str) -> str:
+        if mode not in self.MODES:
+            raise ValueError(f"Mode inconnu : {mode}")
+        return self.MODES[mode]
 
-            self.version = self.extraction_entity[self.active_version]
+    def _get_config(self, task: str, version: str = "active_version") -> tuple[str, dict]:
+        """Renvoie la version résolue et sa configuration (model, params, system_prompt, schema)."""
 
-            self.model = self.version["model"]
-            self.model_params = self.version["params"]
-            self.prompt = self.version["system_prompt"]
-            self.schema = self.version["schema"]
+        if task not in self.instructions:
+            raise ValueError(f"Entité inconnue : {task}")
 
-        _load_classifier()
+        entity = self.instructions[task]
+        version = entity["active_version"] if version == "active_version" else version
 
-    def _load_evaluation_datasets(self):
-        val_path = Path("src/transformation/data_llm/data_val.xlsx")
-        test_path = Path("src/transformation/data_llm/data_test.xlsx")
-        
-        self.X_val = pd.read_excel(val_path).reset_index(drop=True)
-        self.X_test = pd.read_excel(test_path).reset_index(drop=True)
-        
+        if version not in entity:
+            raise ValueError(f"Version inconnue pour {task} : {version}")
+
+        return version, entity[version]
+
+    def _build_user_prompt(self, task: str, row: pd.Series) -> str:
+        """Met une offre en texte pour le LLM (le user prompt) ; l'instruction est le system prompt."""
+
+        if task == "company_extraction":
+            return f"Company name: {row['company_normalized']}"
+
+        return (
+            f"Title: {row['poste']}\n"
+            f"Raw experience: {row['experience']}\n"
+            f"Description:\n{row['description']}"
+        )
+
+    def _call_llm(self, config: dict, user_prompt: str) -> tuple[dict, int]:
+        """Envoie l'instruction (system prompt) et l'offre (user prompt) au LLM.
+
+        Returns:
+            tuple[dict, int]: le JSON extrait et le nombre total de tokens consommés.
+        """
+        response = ollama.chat(
+            model=config["model"],
+            messages=[
+                {"role": "system", "content": config["system_prompt"]},
+                {"role": "user", "content": user_prompt},
+            ],
+            format=config["schema"],
+            options=config["params"],
+            think=False,
+            keep_alive="30m",
+        )
+
+        tokens = (response.prompt_eval_count or 0) + (response.eval_count or 0)
+
+        return json.loads(response.message.content), tokens
+
     def extract_entities(self,mode: str,data:pd.DataFrame, version = "active_version"):
-        """Fonction qui utilise le prompt général capable d'extraire la seniorité, le nom du job et la stack.
-        Sinon elle traite chaque version
+        """Applique le prompt du mode choisi à chaque offre du DataFrame.
+
+        Une seule offre se traite comme un DataFrame d'une ligne. Une offre en échec
+        n'interrompt pas les autres : l'erreur est stockée dans la colonne `erreur`.
         """
 
-        prompts = {
-            "Job_Stack" : "job_and_stack",
-            "Seniority": "seniority_classification",
-            "Job": "job_classification",
-            "Stack": "stack_extraction",
-            "Full": "full_extraction",
-            "Company": "company_extraction"
-        }
-
-        if mode not in prompts:
-            raise ValueError(f"Mode inconnu : {mode}")
-
-        self._configure_model(prompts[mode],version=version)
+        task = self._get_task(mode)
+        version, config = self._get_config(task, version)
 
         data = data.copy()
         
@@ -114,52 +131,26 @@ class LLMExtractor:
             colonnes = ["poste", "experience", "description"]
             data[colonnes] = data[colonnes].fillna("not provided")
 
-        return self._predict_dataframe(data)
+        return self._predict_dataframe(task, config, data)
             
-    def _predict_dataframe(self,data:pd.DataFrame):
-        """Utilise la configuration du LLM_Extractor pour parcourir les données et inférer"""
+    def _predict_dataframe(self, task: str, config: dict, data: pd.DataFrame):
+        """Parcourt les offres et infère avec la configuration donnée."""
         
         results = []
         total_tokens = []
 
         for _, row in tqdm(data.iterrows(), total=len(data)):
-            
-            if self.entity_name == "company_extraction": 
-                user_prompt = f"Company name: {row['company_normalized']}"
-            
-            else : 
-                user_prompt = (f"Title: {row['poste']}\n" 
-                    f"Raw experience: {row['experience']}\n"
-                    f"Description:\n{row['description']}"
-                )
-                
 
             try:
-                response = ollama.chat(
-                    model=self.model,
-                    messages=[
-                        {"role": "system", "content": self.prompt},
-                        {"role": "user", "content": user_prompt},
-                    ],
-                    format=self.schema,
-                    options=self.model_params,
-                    think=False,
-                    keep_alive="30m",
-                )
-
-                res_data = json.loads(response.message.content)
-
-                total_tokens.append(
-                    (response.prompt_eval_count or 0)
-                    + (response.eval_count or 0)
-                )
+                res_data, tokens = self._call_llm(config, self._build_user_prompt(task, row))
+                total_tokens.append(tokens)
 
             except Exception as error:
                 res_data = {"erreur": str(error)}
 
             results.append(res_data)
 
-        print("Max tokens :", max(total_tokens))
+        print("Max tokens :", max(total_tokens, default=0))
         
         df = pd.concat([data.reset_index(drop=True), pd.DataFrame(results)],axis=1)
         
@@ -446,6 +437,37 @@ class LLMExtractor:
             
         print("="*75)
     
+    def extract_best_models(self, data: pd.DataFrame,skip=False) -> pd.DataFrame:
+        """Combine les prédictions des meilleurs prompts sélectionnés."""
+    
+        print("-"*30,"Infering job offers","-"*30)
+        
+        if skip:
+            print("LLM inference skipped.")
+            print("-"*81)
+            return None
+        
+        # Skip the infering, for testing for exemple
+
+        try :
+            # Job + Stack
+            full_predictions = self.extract_entities(mode="Full",data=data)
+
+            # Seniority
+            seniority_predictions = self.extract_entities(mode="Seniority",data=data)
+
+            seniority_predictions["seniority_llm"] = (self._seniority_from_levels(seniority_predictions))
+
+            result = full_predictions.drop(columns=["seniority_llm","reason_seniority"],errors="ignore").reset_index(drop=True)
+
+            result["seniority_llm"] = (seniority_predictions["seniority_llm"].reset_index(drop=True))
+            
+        except Exception as e:
+            raise RuntimeError(f"LLM inference failed: {e}") from e 
+        
+        print("-"*81)
+        
+        return result
 if __name__ == "__main__":
 
     llm = LLMExtractor()

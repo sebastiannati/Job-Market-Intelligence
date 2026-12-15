@@ -5,6 +5,7 @@ requires-python = ">=3.12"
 dependencies = [
     "azure-identity>=1.27.1",
     "azure-storage-file-datalake>=12.26.1",
+    "fastapi[standard]>=0.168.1",
     "fr-core-news-md",
     "ollama>=0.6.5",
     "openpyxl>=3.1.5",
@@ -15,6 +16,7 @@ dependencies = [
     "scikit-learn>=1.10.0",
     "spacy>=3.8.21",
     "tqdm>=4.70.1",
+    "uvicorn>=0.57.0",
 ]
 
 [dependency-groups]

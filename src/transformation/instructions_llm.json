@@ -1184,7 +1184,7 @@
     }
   },
   "seniority_classification": {
-    "active_version": "v4",
+    "active_version": "v2",
     "v1": {
       "model": "qwen3:14b",
       "params": {

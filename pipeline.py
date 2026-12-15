@@ -61,37 +61,6 @@ def load_data():
     print("-"*74)
     return df
 
-def extract_best_models(data: pd.DataFrame,extractor: LLMExtractor,skip=False) -> pd.DataFrame:
-    """Combine les prédictions des meilleurs prompts sélectionnés."""
-    print("-"*30,"Infering job offers","-"*30)
-    
-    if skip:
-        print("LLM inference skipped.")
-        print("-"*81)
-        return None
-    
-    # Skip the infering, for testing for exemple
-
-    try :
-        # Job + Stack
-        full_predictions = extractor.extract_entities(mode="Full",data=data,version="v5")
-
-        # Seniority
-        seniority_predictions = extractor.extract_entities(mode="Seniority",data=data,version="v2")
-
-        seniority_predictions["seniority_llm"] = (extractor._seniority_from_levels(seniority_predictions))
-
-        result = full_predictions.drop(columns=["seniority_llm","reason_seniority"],errors="ignore").reset_index(drop=True)
-
-        result["seniority_llm"] = (seniority_predictions["seniority_llm"].reset_index(drop=True))
-        
-    except Exception as e:
-        raise RuntimeError(f"LLM inference failed: {e}") from e 
-    
-    print("-"*81)
-    
-    return result
-
 def save_data(output: str, azure: bool = False,data: pd.DataFrame | None = None, input_file: str | None = None):
 
     if azure:
@@ -125,7 +94,7 @@ def run_pipeline(output: str,azure: bool = False,input_file: str | None = None):
 
     llm = LLMExtractor()
 
-    data = extract_best_models(data=data,extractor=llm)
+    data = llm.extract_best_models(data=data)
 
     data = clean_df(data,llm)
 
