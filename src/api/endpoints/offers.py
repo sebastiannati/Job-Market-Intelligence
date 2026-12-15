@@ -19,6 +19,7 @@ from src.api.schema import (
     OfferIn,
     OfferOut,
 )
+from src.transformation.clean import clean_stack, to_set
 
 # Groupe de routes, branché dans main.py avec include_router.
 # prefix : ajouté devant chaque chemin ("/seniority" devient "/offers/seniority").
@@ -45,8 +46,20 @@ def _first_row(result: pd.DataFrame) -> dict:
     return row
 
 
+def _clean_stacks(row: dict) -> dict:
+    """Normalise les technologies avec les mêmes fonctions que `clean_df()` dans le pipeline.
+
+    Exemple : "spark" devient "Apache Spark", et les termes de EXCLUDED sont retirés.
+    On n'appelle pas `clean_df()` lui-même : il attend aussi l'entreprise, le lieu, etc.
+    """
+    for column in ("stack_required", "stack_desired"):
+        # clean_stack renvoie un set (sans ordre) : sorted donne une liste stable pour le JSON
+        row[column] = sorted(clean_stack(to_set(row[column])), key=str.casefold)
+    return row
+
+
 # ---------------------------------------------------------------- Routes
-# Points communs aux trois routes :
+# Fonctionnement de la route :
 # - `offer: XxxIn` : FastAPI valide le JSON reçu avant d'entrer dans la fonction.
 # - `request.app.state.extractor` : l'instance unique créée au démarrage dans main.py.
 # - `response_model` : FastAPI ne garde que les champs du schéma de sortie.
@@ -68,4 +81,6 @@ def analyze(offer: AnalyzeIn, request: Request):
         raise HTTPException(status_code=503, detail=str(e)) from e
 
     # Si seul l'appel Full a échoué, l'erreur est dans la colonne `erreur`
-    return _first_row(result)
+    row = _first_row(result)
+
+    return _clean_stacks(row)
